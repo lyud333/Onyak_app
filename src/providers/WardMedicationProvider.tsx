@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { getFamilyMedications } from '../api/family';
 import { checkFamilyMedication } from '../api/medications';
 import type { Medicine } from '../components/Search/types';
@@ -18,7 +19,7 @@ export default function WardMedicationProvider({ wardId, children }: { wardId: s
   const [clock, setClock] = useState(getMedicationServerClock);
   const { data: checked, update: updateChecked } = useStoredAccountData(`onyak.ward-checked.${wardId}`, emptyCheckedDoses, readCheckedDoses);
   const query = useCallback((token: string, signal: AbortSignal) => getFamilyMedications(wardId, token, signal), [wardId]);
-  const { state, retry } = useProtectedQuery(query, true, 'dependent');
+  const { state, retry, refresh } = useProtectedQuery(query, true, 'dependent');
   const calendar = useWardCalendar(wardId, clock.date, 'dependent', clock.date.getTime());
   const mutation = useMedicationMutation();
 
@@ -26,6 +27,19 @@ export default function WardMedicationProvider({ wardId, children }: { wardId: s
     const timer = setInterval(() => setClock(getMedicationServerClock()), 30_000);
     return () => clearInterval(timer);
   }, []);
+
+  // 보호자가 다른 기기에서 약을 추가·중단·삭제해도 피보호자 화면에 반영되도록,
+  // 앱으로 돌아올 때와 켜져 있는 동안 1분마다 복용 목록을 다시 받아온다.
+  useEffect(() => {
+    const timer = setInterval(refresh, 60_000);
+    const app = AppState.addEventListener('change', next => {
+      if (next === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      app.remove();
+    };
+  }, [refresh]);
 
   const records = state.status === 'ready' ? state.data : [];
   const active = records.filter(item => item.active);

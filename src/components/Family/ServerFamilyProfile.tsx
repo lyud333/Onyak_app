@@ -20,8 +20,10 @@ export default function ServerFamilyProfile({ id, initialDate }: Props) {
   const [calendarRevision, setCalendarRevision] = useState(0);
   const profileQuery = useCallback((token: string, signal: AbortSignal) => getFamilyProfile(id, token, signal), [id]);
   const medicationQuery = useCallback((token: string, signal: AbortSignal) => getFamilyMedications(id, token, signal), [id]);
-  const profileRequest = useProtectedQuery(profileQuery, useIsFocused());
-  const medicationRequest = useProtectedQuery(medicationQuery);
+  const isFocused = useIsFocused();
+  const profileRequest = useProtectedQuery(profileQuery, isFocused);
+  // 약을 추가한 뒤 이 화면으로 돌아오면 목록을 다시 받아온다 (예전엔 처음 연 목록이 그대로 남았다)
+  const medicationRequest = useProtectedQuery(medicationQuery, isFocused);
   const backButton = (
     <RoundBackButton
       accessibilityLabel="가족 목록으로 돌아가기"
