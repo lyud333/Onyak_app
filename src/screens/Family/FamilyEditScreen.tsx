@@ -2,7 +2,7 @@ import { Redirect, useLocalSearchParams, router } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { getFamilyProfile, patchFamilyProfile } from '../../api/family';
+import { deleteFamily, getFamilyProfile, patchFamilyProfile } from '../../api/family';
 import QueryError from '../../components/Feedback/QueryError';
 import ListSkeleton from '../../components/Skeleton/ListSkeleton';
 import Text from '../../components/Typography/Text';
@@ -63,20 +63,28 @@ function ServerFamilyEdit({ id }: { id: string }) {
     }
   }
 
-  return <FamilyEditForm profile={profile} server busy={busy} error={error} onChange={clearError} onSave={save} />;
+  async function remove() {
+    const result = await run((token, signal) => deleteFamily(id, token, signal));
+    // 삭제한 가족의 상세 화면으로 돌아가지 않도록 가족 목록으로 보낸다
+    if (result.ok) router.replace('/(tabs)/family');
+  }
+
+  return <FamilyEditForm profile={profile} server busy={busy} error={error} onChange={clearError} onSave={save} onDelete={remove} />;
 }
 
-function FamilyEditForm({ profile, server, busy, error, onChange, onSave }: {
+function FamilyEditForm({ profile, server, busy, error, onChange, onSave, onDelete }: {
   profile: PersonalInfo;
   server?: boolean;
   busy?: boolean;
   error?: string;
   onChange?: () => void;
   onSave: (draft: PersonalInfo) => void;
+  onDelete?: () => void;
 }) {
   const styles = useResponsiveStyles(baseStyles);
   const [draft, setDraft] = useState(profile);
   const [validation, setValidation] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   function save() {
     const value = { ...draft, height: draft.height.trim().replace(',', '.'), weight: draft.weight.trim().replace(',', '.') };
@@ -93,6 +101,25 @@ function FamilyEditForm({ profile, server, busy, error, onChange, onSave }: {
       <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={styles.saveButton}>
         <Text style={styles.saveButtonText}>{busy ? '저장 중' : '수정 완료'}</Text>
       </Pressable>
+      {onDelete && (confirmingDelete ? (
+        <View style={styles.deleteConfirm}>
+          <Text style={styles.deleteNotice}>
+            {profile.name}님의 계정을 삭제할까요? 복용 중인 약, 복용 기록, 알림이 모두 지워지고 되돌릴 수 없어요.
+          </Text>
+          <View style={styles.deleteActions}>
+            <Pressable onPress={() => setConfirmingDelete(false)} disabled={busy} accessibilityRole="button" style={styles.deleteCancel}>
+              <Text style={styles.deleteCancelText}>취소</Text>
+            </Pressable>
+            <Pressable onPress={onDelete} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={styles.deleteConfirmButton}>
+              <Text style={styles.deleteConfirmText}>{busy ? '삭제 중' : '삭제'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <Pressable onPress={() => { setConfirmingDelete(true); onChange?.(); }} disabled={busy} accessibilityRole="button" style={styles.deleteButton}>
+          <Text style={styles.deleteButtonText}>가족 삭제</Text>
+        </Pressable>
+      ))}
     </FamilyEditLayout>
   );
 }
@@ -123,4 +150,13 @@ const baseStyles = StyleSheet.create({
   headerButton: { width: 44, minHeight: 44, justifyContent: 'center' }, headerTitle: { fontSize: 18, color: '#111111' }, headerSpacer: { width: 44 },
   content: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 30 }, description: { color: '#667085', fontSize: 15, lineHeight: 23, marginBottom: 22 },
   saveButton: { minHeight: 52, marginTop: 24, padding: 14, borderRadius: 12, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }, saveButtonText: { color: '#FFFFFF', fontSize: 16, lineHeight: 24 }, error: { color: '#D92D20', fontSize: 13, lineHeight: 20, marginTop: 14 }, notFound: { padding: 20 },
+  deleteButton: { minHeight: 48, marginTop: 12, borderRadius: 12, borderWidth: 1, borderColor: '#F1B5AE', alignItems: 'center', justifyContent: 'center' },
+  deleteButtonText: { color: '#B42318', fontSize: 15, lineHeight: 22 },
+  deleteConfirm: { marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: '#FFF1F0', gap: 12 },
+  deleteNotice: { color: '#7A271A', fontSize: 14, lineHeight: 21 },
+  deleteActions: { flexDirection: 'row', gap: 10 },
+  deleteCancel: { flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D6DAE0', alignItems: 'center', justifyContent: 'center' },
+  deleteCancelText: { color: '#344054', fontSize: 15 },
+  deleteConfirmButton: { flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: '#B42318', alignItems: 'center', justifyContent: 'center' },
+  deleteConfirmText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
 });

@@ -64,7 +64,7 @@ function CheckedFamilyRegistration({ family, drugId, busy, saveError, onCancel, 
         <Text accessibilityRole="header" style={styles.heading}>복용 전 점검</Text>
         {state.status === 'loading' && <Text accessibilityLiveRegion="polite">복용 전 점검 중이에요.</Text>}
         {state.status === 'error' && <QueryError message={state.message} onRetry={retry} />}
-        {state.status === 'ready' && <MedicationPrecheckResult result={state.data} onRetry={retry} />}
+        {state.status === 'ready' && <MedicationPrecheckResult result={state.data} onRetry={retry} compact />}
       </View>
       <MedicationScheduleForm mode="family" busy={busy} saveError={saveError} onCancel={onCancel}
         saveDisabled={state.status === 'loading'} onSave={schedule => onSave(family, schedule)} />

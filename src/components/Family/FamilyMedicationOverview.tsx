@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../Typography/Text';
@@ -8,7 +8,10 @@ import MedicationCautionBadge from '../MedicationList/MedicationCautionBadge';
 import { useResponsiveStyles } from '../../hooks/useResponsiveStyles';
 import { getLocalDateKey } from '../../utils/medicationSchedule';
 import { getMedicationServerClock } from '../../utils/familyMedication';
-import { checkFamilyMedication } from '../../api/medications';
+import { checkFamilyMedication, getWardMedicationChecks } from '../../api/medications';
+import { useProtectedQuery } from '../../hooks/useProtectedQuery';
+import { useStoredAccountData } from '../../hooks/useStoredAccountData';
+import { emptyCheckedDoses, readCheckedDoses } from '../../utils/medicationStorage';
 import { useMedicationMutation } from '../../hooks/useMedicationMutation';
 import MedicationCalendar, { useCalendarDate } from '../MedicationList/MedicationCalendar';
 import type { PersonalInfo } from '../../utils/personalInfo';
@@ -38,11 +41,23 @@ type OverviewProps = {
 export default function FamilyMedicationOverview({ profile, initialDate, profileDetails, schedule, scheduleLoading = false, scheduleFeedback, wardId, calendarRevision = 0, medicationManagement }: OverviewProps) {
   const styles = useResponsiveStyles(baseStyles);
   const { date: selectedDate, setDate: setSelectedDate } = useCalendarDate(initialDate);
-  const [checked, setChecked] = useState<{ date: string; ids: string[] }>();
   const [checkCount, setCheckCount] = useState(0);
   const mutation = useMedicationMutation();
   const selectedKey = getLocalDateKey(selectedDate);
   const isToday = selectedKey === getLocalDateKey(getMedicationServerClock().date);
+  // 복용 완료 표시가 화면 안 상태로만 있어서, 나갔다 들어오면 버튼이 다시 눌렸다.
+  // 서버에 기록된 오늘의 체크를 받아오고, 서버가 그 API 를 모를 때를 대비해 기기에도 남긴다.
+  const { data: storedChecks, update: updateStoredChecks } = useStoredAccountData(
+    wardId ? `onyak.guardian-checked.${wardId}` : null, emptyCheckedDoses, readCheckedDoses);
+  const checksQuery = useCallback(
+    (token: string, signal: AbortSignal) => getWardMedicationChecks(wardId ?? '', selectedKey, token, signal),
+    [wardId, selectedKey],
+  );
+  const serverChecks = useProtectedQuery(checksQuery, Boolean(wardId) && isToday);
+  const completed = new Set([
+    ...storedChecks.filter(id => id.startsWith(`${selectedKey}|`)).map(id => id.slice(selectedKey.length + 1)),
+    ...(serverChecks.state.status === 'ready' ? serverChecks.state.data ?? [] : []),
+  ]);
   const days = useMemo(() => {
     const first = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1).getDay();
     const length = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0).getDate();
@@ -63,10 +78,8 @@ export default function FamilyMedicationOverview({ profile, initialDate, profile
     if (!medicationId || selectedKey !== getLocalDateKey(getMedicationServerClock().date)) return;
     const saved = await mutation.run((token, signal) => checkFamilyMedication(medicationId, dose.time, token, signal));
     if (!saved) return;
-    setChecked(previous => ({
-      date: selectedKey,
-      ids: [...(previous?.date === selectedKey ? previous.ids : []), dose.id],
-    }));
+    const entry = `${selectedKey}|${dose.id}`;
+    updateStoredChecks(current => [...new Set([...current.filter(id => id.startsWith(`${selectedKey}|`)), entry])]);
     setCheckCount(count => count + 1);
   }
 
@@ -110,7 +123,7 @@ export default function FamilyMedicationOverview({ profile, initialDate, profile
                 {dose.caution && <MedicationCautionBadge />}
               </View>
               <Text style={styles.doseTime}>{dose.time}</Text>
-              {wardId && isToday && dose.active && (checked?.date === selectedKey && checked.ids.includes(dose.id)
+              {wardId && isToday && dose.active && (completed.has(dose.id)
                 ? <Text style={styles.doseTime}>복용 완료</Text>
                 : <Pressable accessibilityRole="button" accessibilityLabel={`${dose.time} ${dose.name} 복용 완료 기록`}
                     onPress={() => void recordDose(dose)} disabled={mutation.busy} style={styles.checkButton}>

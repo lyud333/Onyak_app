@@ -33,6 +33,29 @@ export async function checkFamilyMedication(id: number, time: string, accessToke
   }
 }
 
+/**
+ * 그날 서버에 기록된 복용 완료 목록을 `약ID:시각` 형태로 돌려준다.
+ * 서버가 아직 이 API 를 모르면(404·405·5xx) null — 그때는 기기에 저장해 둔 기록만 쓴다.
+ */
+export async function getWardMedicationChecks(wardId: string, date: string, accessToken: string, signal: AbortSignal) {
+  try {
+    const rows = await requestApi<unknown>(
+      `/wards/${encodeURIComponent(wardId)}/medication-checks?date=${encodeURIComponent(date)}`,
+      { accessToken, signal, privateRequest: true },
+    );
+    if (!Array.isArray(rows)) return null;
+    return rows.flatMap(row => {
+      const record = row as { medication_id?: unknown; schedule_time?: unknown } | null;
+      return typeof record?.medication_id === 'number' && typeof record.schedule_time === 'string'
+        ? [`${record.medication_id}:${record.schedule_time}`]
+        : [];
+    });
+  } catch (error) {
+    if (error instanceof ApiError && ([404, 405].includes(error.status) || error.status >= 500)) return null;
+    throw error;
+  }
+}
+
 export async function getMedicationCalendar(wardId: string, month: string, accessToken: string, signal: AbortSignal) {
   const calendar = await requestApi<MedicationCalendar>(`/wards/${encodeURIComponent(wardId)}/calendar?month=${encodeURIComponent(month)}`, { accessToken, signal, privateRequest: true });
   if (String(calendar?.ward_id) !== wardId || calendar.month !== month || !Array.isArray(calendar.days)) {

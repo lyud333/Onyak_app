@@ -4,12 +4,18 @@ import Svg, { Path } from 'react-native-svg';
 import { getNotifications } from '../../../api/notifications';
 import { useProtectedQuery } from '../../../hooks/useProtectedQuery';
 import { useResponsiveStyles } from '../../../hooks/useResponsiveStyles';
+import { useAuth } from '../../../providers/AuthProvider';
+import { notificationSeenKey, useSeenNotificationId } from '../../../utils/notificationSeen';
 
 export default function HomeNotificationButton({ role = 'guardian' }: { role?: 'guardian' | 'dependent' }) {
   const styles = useResponsiveStyles(baseStyles);
   const isFocused = useIsFocused();
   const { state } = useProtectedQuery(getNotifications, isFocused, role);
-  const hasUnread = state.status === 'ready' && state.data.some(item => item.is_read === false);
+  const { accountId, dependentId } = useAuth();
+  const seenId = useSeenNotificationId(notificationSeenKey(accountId, dependentId));
+  // 알림 내역에서 이미 본 알림은 서버가 '안 읽음'으로 주더라도 점을 띄우지 않는다
+  const hasUnread = seenId !== undefined && state.status === 'ready'
+    && state.data.some(item => item.is_read === false && item.id > seenId);
 
   return (
     <Pressable

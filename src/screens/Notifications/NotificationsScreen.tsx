@@ -10,7 +10,9 @@ import { Ionicons } from '@expo/vector-icons';
 import ListSkeleton from '../../components/Skeleton/ListSkeleton';
 import { useResponsiveStyles } from '../../hooks/useResponsiveStyles';
 import { typography } from '../../theme/tokens';
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../../providers/AuthProvider';
+import { markNotificationsSeen, notificationSeenKey } from '../../utils/notificationSeen';
 
 const NotificationCard = lazy(() => import('../../components/Notifications/NotificationCard'));
 const filterOptions = [
@@ -27,6 +29,13 @@ export default function NotificationsScreen({ role = 'guardian' }: { role?: 'gua
   const { state, retry } = useProtectedQuery(query, useIsFocused(), role);
   const groups = new Map<string, NotificationEntry[]>();
   const notifications = state.status === 'ready' ? state.data.items : [];
+  const { accountId, dependentId } = useAuth();
+  const seenKey = notificationSeenKey(accountId, dependentId);
+  const latestId = notifications.reduce((latest, item) => Math.max(latest, item.id), 0);
+  // 알림 내역을 열어 목록이 보이면 그 알림들은 본 것으로 기록한다 (홈의 빨간 점이 사라진다)
+  useEffect(() => {
+    if (latestId > 0) markNotificationsSeen(seenKey, latestId);
+  }, [latestId, seenKey]);
   const today = getLocalDateKey(new Date());
   for (const item of notifications) {
     const type = item.type === 'SOS' ? 'sos' : item.type === 'MED_REMINDER' ? 'medication' : 'warning';

@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { DrugImageAction } from '../../../api/drugs';
 import { useState } from 'react';
 import { useResponsiveStyles } from '../../../hooks/useResponsiveStyles';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import AppText from '../AppText/AppText';
 import SkeletonBlock from '../../Skeleton/SkeletonBlock';
 
-type Props = { uri: string; busy: boolean; onRemove: () => void; onRun: (action: DrugImageAction) => void };
+type Props = { uri: string; busy: boolean; onRemove: () => void; onRun: () => void };
 
 export default function SelectedImageCard({ uri, busy, onRemove, onRun }: Props) {
   const styles = useResponsiveStyles(baseStyles);
@@ -29,8 +28,8 @@ export default function SelectedImageCard({ uri, busy, onRemove, onRun }: Props)
           {imageState === 'ready' ? '이미지를 준비했어요' : imageState === 'error' ? '이미지를 표시하지 못했어요' : '이미지를 불러오는 중이에요'}
         </AppText>
         <View style={styles.actions}>
-          <Pressable onPress={() => onRun('ocr')} disabled={busy} style={styles.action} accessibilityRole="button"><AppText>약 이름 찾기</AppText></Pressable>
-          <Pressable onPress={() => onRun('analyze')} disabled={busy} style={styles.action} accessibilityRole="button"><AppText>사진 분석</AppText></Pressable>
+          {/* '약 이름 찾기'와 '사진 분석'이 같은 결과를 보여 줘서 하나로 합쳤다. 사진을 고르면 바로 분석한다. */}
+          <Pressable onPress={onRun} disabled={busy} style={styles.action} accessibilityRole="button"><AppText>{busy ? '분석 중…' : '다시 분석'}</AppText></Pressable>
         </View>
         <Pressable
           onPress={onRemove}

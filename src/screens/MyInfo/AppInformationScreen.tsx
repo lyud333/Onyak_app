@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SkeletonBlock from '../../components/Skeleton/SkeletonBlock';
@@ -8,6 +8,7 @@ import { useAppInfo } from '../../hooks/useAppInfo';
 import { useAuth } from '../../providers/AuthProvider';
 import { useResponsiveStyles } from '../../hooks/useResponsiveStyles';
 import { typography } from '../../theme/tokens';
+import { appDocuments } from '../../utils/appDocuments';
 
 export type InformationType = 'announcements' | 'terms' | 'privacy' | 'version';
 
@@ -18,12 +19,6 @@ const titles: Record<InformationType, string> = {
   version: '앱 버전 정보',
 };
 
-const documentFields = {
-  announcements: 'notice_url',
-  terms: 'terms_url',
-  privacy: 'privacy_url',
-} as const;
-
 export default function AppInformationScreen({ type }: { type: string }) {
   const styles = useResponsiveStyles(baseStyles);
   const { dependentId } = useAuth();
@@ -31,10 +26,7 @@ export default function AppInformationScreen({ type }: { type: string }) {
   const informationType = Object.hasOwn(titles, type) ? type as InformationType : 'announcements';
   const appInfo = state.status === 'success' ? state.data : null;
   const installedVersion = Constants.expoConfig?.version ?? '1.0.0';
-  const documentUrl = informationType === 'version' ? null : appInfo?.[documentFields[informationType]];
-  const officialUrl = typeof documentUrl === 'string' && documentUrl.startsWith('https://')
-    ? documentUrl as `https://${string}`
-    : null;
+  const document = informationType === 'version' ? null : appDocuments[informationType];
 
   return (
     <View style={styles.screen}>
@@ -62,24 +54,19 @@ export default function AppInformationScreen({ type }: { type: string }) {
             )}
           </View>
         )}
-        {informationType !== 'version' && state.status === 'loading' && (
-          <View accessible accessibilityLabel="앱 정보 불러오는 중" accessibilityState={{ busy: true }} style={styles.noticeCard}>
-            <SkeletonBlock style={styles.documentSkeleton} />
-          </View>
-        )}
-        {informationType !== 'version' && appInfo && (
+        {document && (
           <View style={styles.noticeCard}>
-            {officialUrl ? (
-              <Link href={officialUrl} target="_blank" asChild>
-                <Pressable style={styles.action}>
-                  <Text style={styles.actionText}>{titles[informationType]} 열기</Text>
-                  <Ionicons name="open-outline" size={18} color="#111111" />
-                </Pressable>
-              </Link>
-            ) : <Text style={styles.body}>아직 등록된 링크가 없어요.</Text>}
+            {document.sections.length === 0 && <Text style={styles.body}>아직 등록된 공지사항이 없어요.</Text>}
+            {document.sections.map(section => (
+              <View key={section.heading} style={styles.section}>
+                <Text accessibilityRole="header" style={styles.sectionHeading}>{section.heading}</Text>
+                <Text style={styles.body}>{section.body}</Text>
+              </View>
+            ))}
+            {document.sections.length > 0 && <Text style={styles.updated}>최종 수정일 {document.updatedAt}</Text>}
           </View>
         )}
-        {state.status === 'error' && (
+        {informationType === 'version' && state.status === 'error' && (
           <View style={styles.noticeCard}>
             <Text accessibilityLiveRegion="polite" style={styles.body}>{state.message}</Text>
             <Pressable accessibilityRole="button" style={styles.action} onPress={retry}>
@@ -98,7 +85,10 @@ const baseStyles = StyleSheet.create({
   backButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   title: { ...typography.pageTitle },
   content: { paddingHorizontal: 20, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  body: { color: '#667085', fontSize: 15, lineHeight: 24, marginTop: 8 },
+  body: { color: '#475467', fontSize: 15, lineHeight: 24, marginTop: 8 },
+  section: { marginBottom: 18 },
+  sectionHeading: { color: '#111111', fontSize: 16, lineHeight: 24, fontWeight: '600' },
+  updated: { color: '#98A2B3', fontSize: 13, lineHeight: 20 },
   noticeCard: { borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 14, padding: 18, marginTop: 8 },
   action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 8 },
   actionText: { color: '#111111', fontSize: 16, lineHeight: 24, fontWeight: '600' },

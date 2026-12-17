@@ -136,7 +136,7 @@ export default function SearchScreen({
       });
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
-        setImageAction(null);
+        setImageAction('analyze');
         setBarcode('');
         setSelectedImage({ uri: asset.uri, name: asset.fileName, file: asset.file });
       }
@@ -177,7 +177,7 @@ export default function SearchScreen({
   }
 
   function setCapturedImage(uri: string) {
-    setImageAction(null);
+    setImageAction('analyze');
     setBarcode('');
     setSelectedImage({ uri, name: 'label.jpg' });
     setCameraVisible(false);
@@ -239,9 +239,9 @@ export default function SearchScreen({
                 uri={selectedImage.uri}
                 busy={Boolean(imageAction && imageState.status === 'loading')}
                 onRemove={() => { setSelectedImage(null); setImageAction(null); }}
-                onRun={action => {
-                  if (imageAction === action) retryImage();
-                  setImageAction(action);
+                onRun={() => {
+                  if (imageAction === 'analyze') retryImage();
+                  setImageAction('analyze');
                 }}
               />
             )}

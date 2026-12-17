@@ -1,4 +1,4 @@
-import { requestApi } from './client';
+import { ApiError, requestApi } from './client';
 
 export type FamilySummary = { ward_id: number; name: string };
 
@@ -69,4 +69,17 @@ export async function patchFamilyProfile(id: string, body: WardProfileChanges, a
     throw new Error('저장된 가족 정보를 확인하지 못했어요.');
   }
   return result;
+}
+
+/** 가족(피보호자) 계정 삭제. 약장·복용 기록·알림까지 서버에서 함께 지워진다. */
+export async function deleteFamily(id: string, accessToken: string, signal: AbortSignal) {
+  try {
+    await requestApi<void>(`/wards/${encodeURIComponent(id)}`, { method: 'DELETE', accessToken, signal, privateRequest: true });
+  } catch (error) {
+    // 삭제 API 가 없는 예전 서버는 405 를 준다
+    if (error instanceof ApiError && error.status === 405) {
+      throw new Error('서버가 아직 가족 삭제를 지원하지 않아요. 서버 업데이트 후 다시 시도해 주세요.');
+    }
+    throw error;
+  }
 }
